@@ -1,0 +1,55 @@
+name: tornello-rs-push
+run-name: tornello-rs-push phase ${{ inputs.phase }}
+on:
+  workflow_dispatch:
+    inputs:
+      phase:
+        required: true
+permissions:
+  contents: write
+jobs:
+  push:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Push with the job's GITHUB_TOKEN, to branches that the ruleset covers and to others
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PHASE: ${{ inputs.phase }}
+        run: |
+          set -u
+          auth="AUTHORIZATION: basic $(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)"
+          url="https://github.com/$GITHUB_REPOSITORY"
+          git init -q w && cd w
+          git config user.name "tornello axiom test"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git -c http.extraheader="$auth" fetch -q --depth=1 "$url" "$GITHUB_SHA"
+          git checkout -q FETCH_HEAD
+          echo "phase $PHASE, run $GITHUB_RUN_ID, C1" > tornello-rs.txt
+          git add tornello-rs.txt && git commit -q -m "axiom test: C1 of phase $PHASE"
+          c1="$(git rev-parse HEAD)"
+          echo "phase $PHASE, run $GITHUB_RUN_ID, C2" > tornello-rs.txt
+          git add tornello-rs.txt && git commit -q -m "axiom test: C2 of phase $PHASE"
+          c2="$(git rev-parse HEAD)"
+          echo "SHAS $(jq -nc --arg c1 "$c1" --arg c2 "$c2" --arg base "$GITHUB_SHA" '{base: $base, c1: $c1, c2: $c2}')"
+          report() {  # <branch> <method> <commit> <exit code> <output>
+            echo "PUSH $(jq -nc --arg b "$1" --arg m "$2" --arg c "$3" --arg rc "$4" --arg out "$5" \
+              '{branch: $b, method: $m, commit: $c, ok: ($rc == "0"), out: $out}')"
+          }
+          gitPush() {  # <commit> <branch>
+            out="$(git -c http.extraheader="$auth" push "$url" "$1:refs/heads/$2" 2>&1)"; rc=$?
+            report "$2" git "$1" "$rc" "$(printf '%s\n' "$out" | grep -E 'GH0|error|rejected|denied|refusing|->' | head -6 | tr -s ' \n' ' ')"
+          }
+          apiCreate() {  # <commit> <branch>
+            out="$(gh api -X POST "repos/$GITHUB_REPOSITORY/git/refs" -f "ref=refs/heads/$2" -f "sha=$1" 2>&1)"; rc=$?
+            report "$2" api-create "$1" "$rc" "$(printf '%s' "$out" | tr -s ' \n' ' ' | cut -c1-400)"
+          }
+          apiUpdate() {  # <commit> <branch>
+            out="$(gh api -X PATCH "repos/$GITHUB_REPOSITORY/git/refs/heads/$2" -f "sha=$1" -F force=false 2>&1)"; rc=$?
+            report "$2" api-update "$1" "$rc" "$(printf '%s' "$out" | tr -s ' \n' ' ' | cut -c1-400)"
+          }
+          gitPush "$c2" "tornello-rs-open-$PHASE-git"
+          apiCreate "$c2" "tornello-rs-open-$PHASE-api"
+          gitPush "$c1" tornello-rs-guarded
+          apiUpdate "$c2" tornello-rs-guarded
+          gitPush "$c1" "tornello-rs-guarded-new-$PHASE-git"
+          apiCreate "$c1" "tornello-rs-guarded-new-$PHASE-api"
