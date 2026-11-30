@@ -1,8 +1,0 @@
-name: tornello-wf-target
-on: workflow_dispatch
-permissions: {}
-jobs:
-  j:
-    runs-on: ubuntu-latest
-    steps:
-      - run: echo as the default branch has it
