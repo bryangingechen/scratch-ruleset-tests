@@ -1,0 +1,40 @@
+name: tornello-merge
+on:
+  push:
+    branches: [tornello-merge-run]
+permissions:
+  contents: write
+  pull-requests: write
+jobs:
+  merge:
+    runs-on: ubuntu-latest
+    steps:
+      - name: try the two merges
+        env:
+          TOKEN: ${{ github.token }}
+          NUMBER: "1"
+          HEAD_SHA: "3f0a13d2988e4801d164c23facc72b87a6bfa74d"
+          UNREACHED: "94b738a9c1ecf62ce30e7d65151d8d9d9fb3c182"
+          BASE: "main"
+        run: |
+          call() {  # call <method> <path> <body>: prints the status, and leaves the answer in the file `out`
+            curl -sS -o "$RUNNER_TEMP/out" -w '%{http_code}' -X "$1" -H "Authorization: Bearer $TOKEN" \
+              -H 'Accept: application/vnd.github+json' -H 'X-GitHub-Api-Version: 2022-11-28' \
+              "$GITHUB_API_URL/repos/$GITHUB_REPOSITORY/$2" ${3:+-d "$3"}
+          }
+          answer() { jq -r '"\(.sha // "-") \(.message // "" | gsub("\n"; " "))"' "$RUNNER_TEMP/out" 2>/dev/null || echo '- no JSON'; }
+          mergeable=null
+          for _ in $(seq 1 30); do
+            call GET "pulls/$NUMBER" > /dev/null
+            mergeable="$(jq -r .mergeable "$RUNNER_TEMP/out")"
+            [ "$mergeable" = null ] || break
+            sleep 2
+          done
+          echo "RESULT mergeable $mergeable"
+          for method in merge squash rebase; do
+            status="$(call PUT "pulls/$NUMBER/merge" "{\"sha\":\"$HEAD_SHA\",\"merge_method\":\"$method\"}")"
+            echo "RESULT pull-request $method $status $(answer)"
+            [ "$status" != 200 ] || break
+          done
+          status="$(call POST merges "{\"base\":\"$BASE\",\"head\":\"$UNREACHED\"}")"
+          echo "RESULT unreached merge $status $(answer)"
