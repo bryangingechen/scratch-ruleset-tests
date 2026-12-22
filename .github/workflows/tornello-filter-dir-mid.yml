@@ -1,0 +1,11 @@
+name: tornello-filter-dir-mid
+run-name: "dir-mid ${{ github.ref }}"
+on:
+  push:
+    branches: ['tornello-filter/**/b']
+permissions: {}
+jobs:
+  ran:
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo "ran at $GITHUB_REF"
