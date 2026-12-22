@@ -1,0 +1,18 @@
+name: tornello-needs
+on:
+  push:
+    branches: [tornello-small-tests]
+permissions: {}
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    continue-on-error: true
+    steps:
+      - name: fail
+        run: exit 1
+  publish:
+    needs: check
+    runs-on: ubuntu-latest
+    steps:
+      - name: say that the job ran
+        run: echo "RESULT publish ran, needs.check.result is ${{ needs.check.result }}"
