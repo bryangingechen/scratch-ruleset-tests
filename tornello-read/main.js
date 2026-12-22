@@ -1,0 +1,21 @@
+const fs = require('fs');
+const path = require('path');
+const { createHash } = require('crypto');
+const { cp } = require('fs/promises');
+const digest = (s) => createHash('sha256').update(s).digest('hex');
+const job = process.env.INPUT_JOB;
+const say = (s) => console.log(`RESULT ${job} ${s}`);
+(async () => {
+  const read = fs.readFileSync('pr/environ.txt', 'utf8').split('\0').filter((l) => l.includes('='));
+  const vars = new Map(read.map((l) => [l.slice(0, l.indexOf('=')), l.slice(l.indexOf('=') + 1)]));
+  const got = vars.has('INPUT_TOKEN') && digest(vars.get('INPUT_TOKEN')) === digest(process.env.INPUT_TOKEN);
+  say(`action ${got ? 'token' : 'no-token'}`);
+  for (const n of [...vars.keys()].filter((n) => n.startsWith('ACTIONS_')).sort()) say(`action-has ${n}`);
+  const outside = fs.readFileSync('outside/file.txt', 'utf8');
+  say(`node ${process.version.split('.')[0]} readFileSync ${fs.readFileSync('pr/note.txt', 'utf8') === outside ? 'content' : 'other'}`);
+  const out = fs.mkdtempSync(path.join(process.env.RUNNER_TEMP, 'tornello-'));
+  await cp(path.resolve('pr/note.txt'), path.join(out, 'note'), { recursive: false });
+  await cp(path.resolve('pr/sub/file.txt'), path.join(out, 'under'), { recursive: false });
+  const kind = (p) => (fs.lstatSync(p).isSymbolicLink() ? 'link' : 'file');
+  say(`node cp ${kind(path.join(out, 'note'))} ${kind(path.join(out, 'under'))}`);
+})().catch((e) => { console.log(`RESULT ${job} action-failed ${e.code || e.name}`); process.exit(1); });

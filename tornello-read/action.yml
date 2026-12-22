@@ -1,0 +1,12 @@
+name: tornello-read
+description: Reads links of a checkout, and says whether they give the token of its input
+inputs:
+  token:
+    description: the token, which the action compares by its digest
+    required: true
+  job:
+    description: the name to print
+    required: true
+runs:
+  using: node24
+  main: main.js
