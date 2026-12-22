@@ -1,0 +1,30 @@
+name: tornello-name
+on:
+  push:
+    branches: [tornello-name-test]
+permissions:
+  contents: read
+jobs:
+  make:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: ask the service for the names
+        uses: ./tornello-name
+  download:
+    needs: make
+    runs-on: ubuntu-latest
+    steps:
+      - name: download every artifact
+        id: every
+        continue-on-error: true
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          path: a/b/c
+      - name: list the files
+        run: |
+          echo "RESULT download ${{ steps.every.outcome }}"
+          echo "RESULT workspace $PWD"
+          { find / -xdev -name 'tornello-f*.txt' -type f -mmin -30 2>/dev/null || true; } | LC_ALL=C sort | sed 's/^/RESULT file /'

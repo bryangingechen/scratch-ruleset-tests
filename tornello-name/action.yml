@@ -1,0 +1,5 @@
+name: tornello-name
+description: Asks the artifact service for a few names
+runs:
+  using: node24
+  main: main.js
