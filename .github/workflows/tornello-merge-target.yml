@@ -1,0 +1,26 @@
+name: tornello-merge-target
+# first: one
+#
+#
+#
+#
+#
+# middle: one
+#
+#
+#
+#
+#
+on: workflow_dispatch
+permissions: {}
+jobs:
+  j:
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo hi
+#
+#
+#
+#
+#
+# last: one
